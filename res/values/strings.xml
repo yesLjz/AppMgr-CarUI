@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_info">应用信息</string>
+    <string name="app_name">应用管理</string>
+    <string name="app_not_found">无法启动该应用</string>
+    <string name="cancel">取消</string>
+    <string name="confirm">确定</string>
+    <string name="confirm_uninstall_msg">是否确认卸载「%s」？</string>
+    <string name="confirm_uninstall_title">卸载应用</string>
+    <string name="hide_app">隐藏应用</string>
+    <string name="hide_app_done">已隐藏</string>
+    <string name="icon_size_label">图标大小：%1$s（第 %2$d 级 / 共 %3$d 级）</string>
+    <string name="open_details_failed">无法打开该应用的设置详情</string>
+    <string name="reorder">调整位置</string>
+    <string name="reorder_done">确认</string>
+    <string name="reorder_hint">排序模式：按住图标直接拖到目标位置即可调整顺序，点右侧“确认”退出</string>
+    <string name="reorder_hint_folder">排序模式（系统应用收拢图标）：按住图标直接拖到目标位置即可调整顺序</string>
+    <string name="reorder_saved">图标顺序已保存</string>
+    <string name="settings">设置</string>
+    <string name="show_app">显示应用</string>
+    <string name="show_app_done">已显示</string>
+    <string name="show_hidden_apps">显示隐藏应用（开启后在列表中显示已隐藏的应用）</string>
+    <string name="show_self_apps">显示应用自己（在列表中显示本应用）</string>
+    <string name="show_system_apps">显示系统应用（折叠为一个文件夹图标）</string>
+    <string name="system_apps">系统应用</string>
+    <string name="uninstall">卸载</string>
+    <string name="uninstall_failed">无法卸载该应用</string>
+</resources>
