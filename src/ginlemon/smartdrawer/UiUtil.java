@@ -188,6 +188,41 @@ public final class UiUtil {
                             }
                         }
                     });
+            if (!appItem.isSystem && appItem.packageName != null) {
+                AutoStartRepo.AppEntry auto = null;
+                try {
+                    auto = AutoStartRepo.inspect(activity, appItem.packageName);
+                } catch (Throwable ignored) {
+                }
+                if (auto != null && auto.canToggle()) {
+                    final AutoStartRepo.AppEntry autoEntry = auto;
+                    final String label = appItem.label == null ? appItem.packageName : appItem.label.toString();
+                    final boolean block = auto.state != AutoStartRepo.STATE_BLOCKED;
+                    String actionLabel = activity.getString(block
+                            ? R.string.autostart_action_menu_block : R.string.autostart_action_menu_allow);
+                    addAction(activity, dialog, card, R.drawable.ic_autostart, actionLabel, false, new Runnable() { // from class: ginlemon.smartdrawer.UiUtil.autoStart
+                        @Override // java.lang.Runnable
+                        public void run() {
+                            if (!AutoStartRepo.hasModifyPermission(activity)) {
+                                Toast.makeText(activity, R.string.autostart_modify_no_permission, Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            int result = AutoStartRepo.setBlocked(activity, autoEntry.packageName, autoEntry.receivers, block);
+                            int msg;
+                            if (result == AutoStartRepo.RESULT_SECURITY) {
+                                msg = R.string.autostart_modify_no_permission;
+                            } else if (result == AutoStartRepo.RESULT_OK) {
+                                msg = block ? R.string.autostart_blocked_done : R.string.autostart_allowed_done;
+                            } else if (result == AutoStartRepo.RESULT_PARTIAL) {
+                                msg = R.string.autostart_modify_partial;
+                            } else {
+                                msg = R.string.autostart_modify_failed;
+                            }
+                            Toast.makeText(activity, activity.getString(msg, label), Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }
+            }
         }
         if (runnable2 != null) {
             addAction(activity, dialog, card, R.drawable.ic_swap_vert, activity.getString(R.string.reorder), false, runnable2);

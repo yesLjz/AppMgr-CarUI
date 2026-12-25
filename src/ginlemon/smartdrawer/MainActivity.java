@@ -558,6 +558,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
 
     @Override // android.app.Activity
     public void onBackPressed() {
+        if (AutoStartDialog.dismissTop()) {
+            return;
+        }
         if (HiddenAppsDialog.dismissTop()) {
             return;
         }

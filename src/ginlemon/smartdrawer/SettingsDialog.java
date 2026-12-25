@@ -156,6 +156,15 @@ public final class SettingsDialog {
         });
         refreshHiddenSummary(activity, hiddenSummary);
 
+        // 自启动管理入口
+        addNavRow(content, activity, R.drawable.ic_autostart, activity.getString(R.string.autostart_manage),
+                activity.getString(R.string.autostart_manage_summary), new Runnable() { // from class: ginlemon.smartdrawer.SettingsDialog.ManageAutoStart
+                    @Override // java.lang.Runnable
+                    public void run() {
+                        AutoStartDialog.show(activity, null);
+                    }
+                });
+
         // 图标大小（实时预览 + 恢复默认）
         LinearLayout sizeBlock = new LinearLayout(activity);
         sizeBlock.setOrientation(LinearLayout.VERTICAL);
@@ -282,6 +291,43 @@ public final class SettingsDialog {
         } else {
             summary.setText(R.string.hidden_manage_none);
         }
+    }
+
+    private static void addNavRow(LinearLayout parent, Activity activity, int iconRes, String labelText, String summaryText, final Runnable onClick) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(UiKit.dp(activity, 52.0f));
+        row.setPadding(UiKit.dp(activity, 10.0f), UiKit.dp(activity, 6.0f), UiKit.dp(activity, 10.0f), UiKit.dp(activity, 6.0f));
+        row.setBackground(UiKit.rippleRound(activity, 0x00000000, 14.0f, 0, 0, UiKit.RIPPLE));
+        row.setClickable(true);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = UiKit.dp(activity, 6.0f);
+        parent.addView(row, rowLp);
+
+        ImageView icon = new ImageView(activity);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(UiKit.TEXT_2);
+        row.addView(icon, new LinearLayout.LayoutParams(UiKit.dp(activity, 24.0f), UiKit.dp(activity, 24.0f)));
+
+        TextView label = new TextView(activity);
+        label.setText(labelText);
+        UiKit.text(label, 16.0f, UiKit.TEXT, false);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        labelLp.leftMargin = UiKit.dp(activity, 10.0f);
+        row.addView(label, labelLp);
+
+        TextView summary = new TextView(activity);
+        summary.setText(summaryText);
+        UiKit.text(summary, 14.0f, UiKit.TEXT_3, false);
+        row.addView(summary, new LinearLayout.LayoutParams(-2, -2));
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                onClick.run();
+            }
+        });
     }
 
     private static void addManageRow(LinearLayout parent, Activity activity, TextView summary, final Runnable onClick) {

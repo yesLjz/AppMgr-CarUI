@@ -15,7 +15,7 @@ AJ="${ANDROID_JAR:-$HOME/Library/Android/sdk/platforms/android-33/android.jar}"
 JDK8="${JDK8_HOME:-/Library/Java/JavaVirtualMachines/jdk1.8.0_161.jdk/Contents/Home}"
 SIGN_MODE="${SIGN_MODE:-platform}"
 KEYS_DIR="${KEYS_DIR:-$PWD/../apk_analysis/keys}"
-OUT_NAME="AppMgr-1.6.5-车机风.apk"
+OUT_NAME="AppMgr-1.6.6-车机风.apk"
 
 if [ "$SIGN_MODE" = "platform" ]; then
   KEY_FILE="${SIGN_KEY:-$KEYS_DIR/platform.pk8}"
@@ -46,7 +46,7 @@ mkdir -p build/classes build/dex build/gen
 echo "[1/6] aapt2 compile / link"
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml \
-  --java build/gen --auto-add-overlay --version-code 12 --version-name "1.6.5-车机风" build/res.zip
+  --java build/gen --auto-add-overlay --version-code 13 --version-name "1.6.6-车机风" build/res.zip
 
 echo "[2/6] javac (JDK 8)"
 find src build/gen -name "*.java" > build/sources.txt
