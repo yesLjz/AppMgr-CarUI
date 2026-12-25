@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -22,6 +23,7 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
     private int iconLevel;
     private LinearLayout reorderBar;
     private FrameLayout rootView;
+    private ImageView settingsBtn;
     private boolean showHidden;
     private boolean showSelf;
     private boolean showSystem;
@@ -42,6 +44,7 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         PagedGridView pagedGridView = new PagedGridView(this, this.iconLevel);
         this.grid = pagedGridView;
         pagedGridView.setCallbacks(this);
+        this.grid.setPadding(0, UiUtil.dp(this, 8.0f), 0, UiUtil.dp(this, 64.0f));
         frameLayout.addView(this.grid, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout linearLayout = new LinearLayout(this);
@@ -65,8 +68,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
                 MainActivity.this.showSettingsDialog();
             }
         });
-        FrameLayout.LayoutParams settingsLp = new FrameLayout.LayoutParams(UiUtil.dp(this, 56.0f), UiUtil.dp(this, 56.0f), 8388661);
-        settingsLp.topMargin = UiUtil.dp(this, 12.0f);
+        this.settingsBtn = settings;
+        FrameLayout.LayoutParams settingsLp = new FrameLayout.LayoutParams(UiUtil.dp(this, 56.0f), UiUtil.dp(this, 56.0f), Gravity.BOTTOM | Gravity.RIGHT);
+        settingsLp.bottomMargin = UiUtil.dp(this, 10.0f);
         settingsLp.rightMargin = UiUtil.dp(this, 16.0f);
         frameLayout.addView(settings, settingsLp);
 
@@ -155,6 +159,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
     /* JADX INFO: Access modifiers changed from: private */
     public void enterReorderMode() {
         this.grid.setReorderMode(true);
+        if (this.settingsBtn != null) {
+            this.settingsBtn.setVisibility(View.GONE);
+        }
         LinearLayout linearLayout = this.reorderBar;
         if (linearLayout != null) {
             linearLayout.setVisibility(View.VISIBLE);
@@ -166,6 +173,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
     /* JADX INFO: Access modifiers changed from: private */
     public void exitReorderMode() {
         this.grid.setReorderMode(false);
+        if (this.settingsBtn != null) {
+            this.settingsBtn.setVisibility(View.VISIBLE);
+        }
         LinearLayout linearLayout = this.reorderBar;
         if (linearLayout != null) {
             linearLayout.setVisibility(View.GONE);

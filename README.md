@@ -3,9 +3,9 @@
 把 **AppMgr v1.6（应用抽屉，包名 `ginlemon.smartdrawer`）** 按车机系统的视觉与交互规范重做的一版：统一配色、字体、圆角、水波纹反馈、图标风格与触控尺寸，同时去掉配置备份/导入与首次配置向导，只保留「看应用、开应用、管应用」这一件事。
 
 - 包名：`ginlemon.smartdrawer`
-- 版本：`1.6.1-车机风`（versionCode 8，修复网格从左上第一行开始排列）
+- 版本：`1.6.2-车机风`（versionCode 9，网格紧贴顶部与左侧排列；设置按钮移至右下角，重排模式自动隐藏）
 - 兼容：Android 8.0+（minSdk 26，targetSdk 36）
-- 安装包：[`dist/AppMgr-v1.6.1-车机风.apk`](dist/AppMgr-v1.6-车机风.apk)（约 45 KB，debug 签名，仅用于测试安装；正式安装请换成你自己的签名）
+- 安装包：[`dist/AppMgr-v1.6.2-车机风.apk`](dist/AppMgr-v1.6-车机风.apk)（约 45 KB，debug 签名，仅用于测试安装；正式安装请换成你自己的签名）
 
 ## 界面预览
 
