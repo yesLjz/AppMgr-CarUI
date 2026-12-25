@@ -59,7 +59,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
     private SettingsDialog.Handle settingsHandle;
     private int settingsOriginalLevel;
     private boolean finishOnLaunch;
+    private boolean killSystemApps;
     private ImageView settingsBtn;
+    private ImageView runningBtn;
     private LinearLayout dots;
     private boolean showHidden;
     private boolean showSelf;
@@ -73,6 +75,7 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         this.showSelf = AppConfig.getShowSelf(this);
         this.showHidden = AppConfig.getShowHidden(this);
         this.finishOnLaunch = AppConfig.getFinishOnLaunch(this);
+        this.killSystemApps = AppConfig.getKillSystemApps(this);
         this.iconLevel = AppConfig.getIconLevel(this);
 
         FrameLayout frameLayout = new FrameLayout(this);
@@ -128,6 +131,25 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         settingsLp.bottomMargin = UiUtil.dp(this, 10.0f);
         settingsLp.rightMargin = UiUtil.dp(this, 16.0f);
         frameLayout.addView(settings, settingsLp);
+
+        // 右下角「运行中」按钮（设置按钮左侧），查看运行应用与内存并结束进程
+        ImageView running = new ImageView(this);
+        running.setImageResource(R.drawable.ic_memory);
+        running.setBackground(UiKit.circleButton(this));
+        running.setColorFilter(0xFFEAF0F7);
+        running.setPadding(pad, pad, pad, pad);
+        running.setContentDescription(getString(R.string.running_entry));
+        running.setOnClickListener(new View.OnClickListener() { // from class: ginlemon.smartdrawer.MainActivity.runningBtnListener
+            @Override // android.view.View.OnClickListener
+            public void onClick(View view) {
+                MainActivity.this.startActivity(new Intent(MainActivity.this, (Class<?>) RunningAppsActivity.class));
+            }
+        });
+        this.runningBtn = running;
+        FrameLayout.LayoutParams runningLp = new FrameLayout.LayoutParams(UiUtil.dp(this, 56.0f), UiUtil.dp(this, 56.0f), Gravity.BOTTOM | Gravity.RIGHT);
+        runningLp.bottomMargin = UiUtil.dp(this, 10.0f);
+        runningLp.rightMargin = UiUtil.dp(this, 84.0f);
+        frameLayout.addView(running, runningLp);
 
         // 左下角搜索按钮
         ImageView search = new ImageView(this);
@@ -494,6 +516,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         if (this.searchBtn != null) {
             this.searchBtn.setVisibility(View.GONE);
         }
+        if (this.runningBtn != null) {
+            this.runningBtn.setVisibility(View.GONE);
+        }
         LinearLayout linearLayout = this.reorderBar;
         if (linearLayout != null) {
             linearLayout.setVisibility(View.VISIBLE);
@@ -510,6 +535,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         }
         if (this.searchBtn != null) {
             this.searchBtn.setVisibility(View.VISIBLE);
+        }
+        if (this.runningBtn != null) {
+            this.runningBtn.setVisibility(View.VISIBLE);
         }
         LinearLayout linearLayout = this.reorderBar;
         if (linearLayout != null) {
@@ -555,19 +583,21 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
             closeSearch();
         }
         this.settingsOriginalLevel = this.iconLevel;
-        this.settingsHandle = SettingsDialog.show(this, this.showSystem, this.showSelf, this.showHidden, this.finishOnLaunch, this.iconLevel, new SettingsDialog.Callback() { // from class: ginlemon.smartdrawer.MainActivity.4
+        this.settingsHandle = SettingsDialog.show(this, this.showSystem, this.showSelf, this.showHidden, this.finishOnLaunch, this.killSystemApps, this.iconLevel, new SettingsDialog.Callback() { // from class: ginlemon.smartdrawer.MainActivity.4
             @Override // ginlemon.smartdrawer.SettingsDialog.Callback
-            public void onResult(boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, int iconLevel) {
+            public void onResult(boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, boolean killSystemApps, int iconLevel) {
                 MainActivity.this.settingsHandle = null;
                 MainActivity.this.showSystem = showSystem;
                 MainActivity.this.showSelf = showSelf;
                 MainActivity.this.showHidden = showHidden;
                 MainActivity.this.finishOnLaunch = finishOnLaunch;
+                MainActivity.this.killSystemApps = killSystemApps;
                 MainActivity.this.iconLevel = iconLevel;
                 AppConfig.setShowSystem(MainActivity.this, showSystem);
                 AppConfig.setShowSelf(MainActivity.this, showSelf);
                 AppConfig.setShowHidden(MainActivity.this, showHidden);
                 AppConfig.setFinishOnLaunch(MainActivity.this, finishOnLaunch);
+                AppConfig.setKillSystemApps(MainActivity.this, killSystemApps);
                 AppConfig.setIconLevel(MainActivity.this, iconLevel);
                 MainActivity.this.grid.setIconLevel(iconLevel);
                 MainActivity.this.reload();

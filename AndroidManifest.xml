@@ -2,6 +2,10 @@
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <uses-permission android:name="android.permission.REAL_GET_TASKS"/>
+    <uses-permission android:name="android.permission.GET_TASKS"/>
+    <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES"/>
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN"/>
@@ -16,5 +20,6 @@
             </intent-filter>
         </activity>
         <activity android:exported="false" android:label="@string/system_apps" android:name=".FolderActivity" android:parentActivityName=".MainActivity"/>
+        <activity android:exported="false" android:label="@string/running_title" android:name=".RunningAppsActivity" android:parentActivityName=".MainActivity"/>
     </application>
 </manifest>

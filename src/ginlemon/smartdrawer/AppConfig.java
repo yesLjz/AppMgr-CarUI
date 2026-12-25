@@ -22,6 +22,7 @@ import java.util.Set;
 /* JADX INFO: loaded from: classes.dex */
 public final class AppConfig {
     private static final String KEY_FINISH_ON_LAUNCH = "finish_on_launch";
+    private static final String KEY_KILL_SYSTEM = "kill_system";
     private static final String KEY_HIDDEN_SET = "hidden_set";
     private static final String KEY_ICON_LEVEL = "icon_level";
     private static final String KEY_ORDER_SYS = "order_sys";
@@ -78,6 +79,15 @@ public final class AppConfig {
 
     public static void setFinishOnLaunch(Context context, boolean z) {
         sp(context).edit().putBoolean(KEY_FINISH_ON_LAUNCH, z).apply();
+    }
+
+    /** 一键清理时是否包含系统应用（默认关闭，避免误杀系统组件）。 */
+    public static boolean getKillSystemApps(Context context) {
+        return sp(context).getBoolean(KEY_KILL_SYSTEM, false);
+    }
+
+    public static void setKillSystemApps(Context context, boolean z) {
+        sp(context).edit().putBoolean(KEY_KILL_SYSTEM, z).apply();
     }
 
     public static Set<String> getHiddenSet(Context context) {

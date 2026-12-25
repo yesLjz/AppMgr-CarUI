@@ -30,7 +30,7 @@ public final class SettingsDialog {
     private static final int SCRIM_SOFT = 0x73000000;
 
     public interface Callback {
-        void onResult(boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, int iconLevel);
+        void onResult(boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, boolean killSystemApps, int iconLevel);
 
         /** 拖动滑杆时实时预览图标大小（尚未保存）。 */
         void onPreviewIconLevel(int iconLevel);
@@ -81,7 +81,7 @@ public final class SettingsDialog {
     private SettingsDialog() {
     }
 
-    public static Handle show(final Activity activity, boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, int iconLevel, final Callback callback) {
+    public static Handle show(final Activity activity, boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, boolean killSystemApps, int iconLevel, final Callback callback) {
         final ViewGroup root = (ViewGroup) activity.getWindow().getDecorView().findViewById(android.R.id.content);
         if (root == null) {
             return null;
@@ -115,7 +115,7 @@ public final class SettingsDialog {
         titleLp.bottomMargin = UiKit.dp(activity, 4.0f);
         card.addView(title, titleLp);
 
-        final boolean[] flags = {showSystem, showSelf, showHidden, finishOnLaunch};
+        final boolean[] flags = {showSystem, showSelf, showHidden, finishOnLaunch, killSystemApps};
         int startLevel = iconLevel >= 1 && iconLevel <= PagedGridView.MAX_LEVEL ? iconLevel : PagedGridView.DEFAULT_LEVEL;
         final int[] level = {startLevel};
 
@@ -132,6 +132,7 @@ public final class SettingsDialog {
         addCheckRow(content, activity, activity.getString(R.string.show_self_apps), flags, 1);
         addCheckRow(content, activity, activity.getString(R.string.show_hidden_apps), flags, 2);
         addCheckRow(content, activity, activity.getString(R.string.finish_on_launch), flags, 3);
+        addCheckRow(content, activity, activity.getString(R.string.kill_system_apps), flags, 4);
 
         // 隐藏应用管理入口
         final TextView hiddenSummary = new TextView(activity);
@@ -249,7 +250,7 @@ public final class SettingsDialog {
             public void onClick(View view) {
                 handle.finish(true);
                 if (callback != null) {
-                    callback.onResult(flags[0], flags[1], flags[2], flags[3], level[0]);
+                    callback.onResult(flags[0], flags[1], flags[2], flags[3], flags[4], level[0]);
                 }
             }
         });

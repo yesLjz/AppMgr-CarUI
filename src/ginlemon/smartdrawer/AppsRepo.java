@@ -78,6 +78,11 @@ public final class AppsRepo {
         return d;
     }
 
+    /** 供运行中应用列表复用同一套图标缓存。 */
+    public static Drawable loadAppIcon(Context context, PackageManager pm, ApplicationInfo info, String pkg) {
+        return iconFor(pm, context.getResources(), info, null, pkg);
+    }
+
     /** 只加载系统或只加载用户应用（文件夹页使用）。 */
     public static List<AppItem> load(Context context, boolean system, boolean showSelf, Set<String> hidden) {
         Loaded loaded = loadAll(context, showSelf, hidden);
