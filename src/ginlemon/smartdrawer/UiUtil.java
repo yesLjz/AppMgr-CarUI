@@ -48,16 +48,95 @@ public final class UiUtil {
         }
     }
 
-    public static void launch(Activity activity, AppItem appItem) {
+    public static boolean launch(Activity activity, AppItem appItem) {
         try {
             Intent intent = new Intent("android.intent.action.MAIN");
             intent.addCategory("android.intent.category.LAUNCHER");
             intent.setComponent(appItem.component);
             intent.addFlags(268451840);
             activity.startActivity(intent);
+            return true;
         } catch (Exception unused) {
             Toast.makeText(activity, R.string.app_not_found, Toast.LENGTH_SHORT).show();
+            return false;
         }
+    }
+
+    /**
+     * 排序模式快捷操作面板：置顶 / 上移一位 / 下移一位。
+     * 点击后直接移动列表项并保存顺序，不退出排序模式；也避免车机上小图标拖拽难以命中。
+     */
+    public static void showReorderActions(final Activity activity, final PagedGridView grid, final AppItem appItem) {
+        if (activity == null || grid == null || appItem == null) {
+            return;
+        }
+        final int index = grid.indexOf(appItem);
+        final int total = grid.itemCount();
+        if (index < 0) {
+            return;
+        }
+        final Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(activity, 8), dp(activity, 10), dp(activity, 8), dp(activity, 10));
+        card.setBackground(UiKit.cardBg(activity));
+        card.setElevation(dp(activity, 16));
+
+        TextView title = new TextView(activity);
+        title.setText(appItem.label);
+        UiKit.text(title, 20.0f, UiKit.TEXT, true);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 4));
+        card.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView pos = new TextView(activity);
+        pos.setText(activity.getString(R.string.reorder_position, Integer.valueOf(index + 1), Integer.valueOf(total)));
+        UiKit.text(pos, 14.0f, UiKit.TEXT_3, false);
+        pos.setPadding(dp(activity, 18), 0, dp(activity, 18), dp(activity, 12));
+        card.addView(pos, new LinearLayout.LayoutParams(-1, -2));
+
+        View divider = new View(activity);
+        divider.setBackgroundColor(UiKit.DIVIDER);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(activity, 1)));
+        dlp.leftMargin = dp(activity, 12);
+        dlp.rightMargin = dp(activity, 12);
+        dlp.bottomMargin = dp(activity, 6);
+        card.addView(divider, dlp);
+
+        if (index > 0) {
+            addMoveAction(activity, dialog, card, R.drawable.ic_top, activity.getString(R.string.reorder_top), grid, index, 0);
+            addMoveAction(activity, dialog, card, R.drawable.ic_up, activity.getString(R.string.reorder_up), grid, index, index - 1);
+        }
+        if (index < total - 1) {
+            addMoveAction(activity, dialog, card, R.drawable.ic_down, activity.getString(R.string.reorder_down), grid, index, index + 1);
+        }
+
+        dialog.setContentView(card);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.width = Math.min(dp(activity, 520.0f), (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.86f));
+            lp.dimAmount = 0.6f;
+            window.setAttributes(lp);
+        }
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.show();
+    }
+
+    private static void addMoveAction(final Activity activity, final Dialog dialog, LinearLayout card, int iconRes, String label, final PagedGridView grid, final int from, final int to) {
+        addAction(activity, dialog, card, iconRes, label, false, new Runnable() { // from class: ginlemon.smartdrawer.UiUtil.moveAction
+            @Override // java.lang.Runnable
+            public void run() {
+                if (grid.moveItem(from, to)) {
+                    int res = to == 0 ? R.string.reorder_moved_top : (to < from ? R.string.reorder_moved_up : R.string.reorder_moved_down);
+                    Toast.makeText(activity, res, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     /**

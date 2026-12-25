@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -19,31 +20,80 @@ import android.widget.TextView;
 /**
  * 设置弹窗：标题 + 可滚动内容区 + 固定底部操作栏。
  * 当内容超出可用高度时仅中间区域滚动，取消/确定始终可见。
+ * 图标大小滑杆拖动时实时回调预览；取消/返回键会回调 onCancel 以便调用方撤回预览。
  */
 public final class SettingsDialog {
     private static final ColorStateList CHECK_TINT = new ColorStateList(
             new int[][]{new int[]{16842912}, new int[]{}},
             new int[]{UiKit.ACCENT, UiKit.UNCHECKED});
+    /** 设置弹窗遮罩稍浅，拖动图标滑杆时可透出后方网格实时预览。 */
+    private static final int SCRIM_SOFT = 0x73000000;
 
     public interface Callback {
-        void onResult(boolean z, boolean z2, boolean z3, int i);
+        void onResult(boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, int iconLevel);
+
+        /** 拖动滑杆时实时预览图标大小（尚未保存）。 */
+        void onPreviewIconLevel(int iconLevel);
+
+        /** 取消（按钮或返回键）：调用方需撤回预览。 */
+        void onCancel();
+
+        /** 隐藏应用被恢复后回调（调用方刷新网格）。 */
+        void onHiddenAppsChanged();
+    }
+
+    /** 弹窗外壳句柄：用于返回键拦截与关闭。 */
+    public static final class Handle {
+        private final ViewGroup root;
+        private final FrameLayout scrim;
+        private final Callback callback;
+        private boolean showing = true;
+
+        Handle(ViewGroup root, FrameLayout scrim, Callback callback) {
+            this.root = root;
+            this.scrim = scrim;
+            this.callback = callback;
+        }
+
+        public boolean isShowing() {
+            return this.showing;
+        }
+
+        void finish(boolean confirmed) {
+            if (!this.showing) {
+                return;
+            }
+            this.showing = false;
+            try {
+                this.root.removeView(this.scrim);
+            } catch (Throwable ignored) {
+            }
+            if (!confirmed && this.callback != null) {
+                this.callback.onCancel();
+            }
+        }
+
+        public void cancel() {
+            finish(false);
+        }
     }
 
     private SettingsDialog() {
     }
 
-    public static void show(final Activity activity, boolean z, boolean z2, boolean z3, int i, final Callback callback) {
+    public static Handle show(final Activity activity, boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, int iconLevel, final Callback callback) {
         final ViewGroup root = (ViewGroup) activity.getWindow().getDecorView().findViewById(android.R.id.content);
         if (root == null) {
-            return;
+            return null;
         }
         DisplayMetrics dm = activity.getResources().getDisplayMetrics();
 
         final FrameLayout scrim = new FrameLayout(activity);
-        scrim.setBackgroundColor(UiKit.SCRIM);
+        scrim.setBackgroundColor(SCRIM_SOFT);
         scrim.setClickable(true);
         scrim.setAlpha(0.0f);
         root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        final Handle handle = new Handle(root, scrim, callback);
 
         final LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -65,8 +115,9 @@ public final class SettingsDialog {
         titleLp.bottomMargin = UiKit.dp(activity, 4.0f);
         card.addView(title, titleLp);
 
-        final boolean[] flags = {z, z2, z3};
-        final int[] level = {i >= 1 && i <= 10 ? i : 3};
+        final boolean[] flags = {showSystem, showSelf, showHidden, finishOnLaunch};
+        int startLevel = iconLevel >= 1 && iconLevel <= PagedGridView.MAX_LEVEL ? iconLevel : PagedGridView.DEFAULT_LEVEL;
+        final int[] level = {startLevel};
 
         final ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(false);
@@ -80,26 +131,68 @@ public final class SettingsDialog {
         addCheckRow(content, activity, activity.getString(R.string.show_system_apps), flags, 0);
         addCheckRow(content, activity, activity.getString(R.string.show_self_apps), flags, 1);
         addCheckRow(content, activity, activity.getString(R.string.show_hidden_apps), flags, 2);
+        addCheckRow(content, activity, activity.getString(R.string.finish_on_launch), flags, 3);
 
-        // 图标大小
+        // 隐藏应用管理入口
+        final TextView hiddenSummary = new TextView(activity);
+        addManageRow(content, activity, hiddenSummary, new Runnable() { // from class: ginlemon.smartdrawer.SettingsDialog.ManageHidden
+            @Override // java.lang.Runnable
+            public void run() {
+                HiddenAppsDialog.show(activity, new Runnable() { // from class: ginlemon.smartdrawer.SettingsDialog.HiddenChanged
+                    @Override // java.lang.Runnable
+                    public void run() {
+                        if (callback != null) {
+                            callback.onHiddenAppsChanged();
+                        }
+                    }
+                }, new Runnable() { // from class: ginlemon.smartdrawer.SettingsDialog.HiddenDismissed
+                    @Override // java.lang.Runnable
+                    public void run() {
+                        refreshHiddenSummary(activity, hiddenSummary);
+                    }
+                });
+            }
+        });
+        refreshHiddenSummary(activity, hiddenSummary);
+
+        // 图标大小（实时预览 + 恢复默认）
         LinearLayout sizeBlock = new LinearLayout(activity);
         sizeBlock.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(-1, -2);
-        sbLp.topMargin = UiKit.dp(activity, 4.0f);
+        sbLp.topMargin = UiKit.dp(activity, 8.0f);
         content.addView(sizeBlock, sbLp);
         final TextView sizeLabel = new TextView(activity);
         UiKit.text(sizeLabel, 14.0f, UiKit.TEXT_3, false);
-        sizeLabel.setGravity(17);
         updateSizeLabel(activity, sizeLabel, level[0]);
-        sizeBlock.addView(sizeLabel, new LinearLayout.LayoutParams(-1, -2));
-        SeekBar seekBar = new SeekBar(activity);
-        seekBar.setMax(9);
+
+        LinearLayout sizeHeader = new LinearLayout(activity);
+        sizeHeader.setOrientation(LinearLayout.HORIZONTAL);
+        sizeHeader.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        labelLp.leftMargin = UiKit.dp(activity, 8.0f);
+        sizeHeader.addView(sizeLabel, labelLp);
+
+        TextView reset = new TextView(activity);
+        reset.setText(R.string.icon_size_reset);
+        UiKit.text(reset, 14.0f, UiKit.ACCENT, true);
+        reset.setGravity(Gravity.CENTER);
+        int rPadH = UiKit.dp(activity, 14.0f);
+        int rPadV = UiKit.dp(activity, 8.0f);
+        reset.setPadding(rPadH, rPadV, rPadH, rPadV);
+        reset.setMinHeight(UiKit.dp(activity, 36.0f));
+        reset.setBackground(UiKit.rippleRound(activity, UiKit.SURFACE_2, 18.0f, UiKit.OUTLINE, 1.0f, UiKit.RIPPLE));
+        reset.setClickable(true);
+        sizeHeader.addView(reset, new LinearLayout.LayoutParams(-2, -2));
+        sizeBlock.addView(sizeHeader, new LinearLayout.LayoutParams(-1, -2));
+
+        final SeekBar seekBar = new SeekBar(activity);
+        seekBar.setMax(PagedGridView.MAX_LEVEL - 1);
         seekBar.setProgress(level[0] - 1);
         ColorStateList accent = ColorStateList.valueOf(UiKit.ACCENT);
         seekBar.setThumbTintList(accent);
         seekBar.setProgressTintList(accent);
         seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF33445A));
-        LinearLayout.LayoutParams seekLp = new LinearLayout.LayoutParams(-1, UiKit.dp(activity, 30.0f));
+        LinearLayout.LayoutParams seekLp = new LinearLayout.LayoutParams(-1, UiKit.dp(activity, 34.0f));
         sizeBlock.addView(seekBar, seekLp);
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -111,9 +204,22 @@ public final class SettingsDialog {
             }
 
             @Override
-            public void onProgressChanged(SeekBar seekBar2, int i2, boolean z4) {
-                level[0] = i2 + 1;
-                SettingsDialog.updateSizeLabel(activity, sizeLabel, level[0]);
+            public void onProgressChanged(SeekBar seekBar2, int progress, boolean fromUser) {
+                int next = progress + 1;
+                if (level[0] == next) {
+                    return;
+                }
+                level[0] = next;
+                SettingsDialog.updateSizeLabel(activity, sizeLabel, next);
+                if (callback != null) {
+                    callback.onPreviewIconLevel(next);
+                }
+            }
+        });
+        reset.setOnClickListener(new View.OnClickListener() { // from class: ginlemon.smartdrawer.SettingsDialog.ResetSize
+            @Override
+            public void onClick(View view) {
+                seekBar.setProgress(PagedGridView.DEFAULT_LEVEL - 1);
             }
         });
 
@@ -135,15 +241,15 @@ public final class SettingsDialog {
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                root.removeView(scrim);
+                handle.finish(false);
             }
         });
         confirm.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                root.removeView(scrim);
+                handle.finish(true);
                 if (callback != null) {
-                    callback.onResult(flags[0], flags[1], flags[2], level[0]);
+                    callback.onResult(flags[0], flags[1], flags[2], flags[3], level[0]);
                 }
             }
         });
@@ -154,7 +260,7 @@ public final class SettingsDialog {
         int actionsH = measureHeight(actions, innerW) + actionsLp.topMargin;
         int contentH = measureHeight(content, innerW);
         int rootH = root.getHeight() > 0 ? root.getHeight() : dm.heightPixels;
-        int avail = Math.round(rootH * 0.96f);
+        int avail = Math.round(rootH * 0.94f);
         int maxContent = avail - padT - padB - titleH - actionsH;
         if (contentH > maxContent) {
             LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) scroll.getLayoutParams();
@@ -165,6 +271,51 @@ public final class SettingsDialog {
         }
 
         scrim.animate().alpha(1.0f).setDuration(180L).start();
+        return handle;
+    }
+
+    private static void refreshHiddenSummary(Activity activity, TextView summary) {
+        int count = AppConfig.getHiddenSet(activity).size();
+        if (count > 0) {
+            summary.setText(activity.getString(R.string.hidden_manage_summary, Integer.valueOf(count)));
+        } else {
+            summary.setText(R.string.hidden_manage_none);
+        }
+    }
+
+    private static void addManageRow(LinearLayout parent, Activity activity, TextView summary, final Runnable onClick) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(UiKit.dp(activity, 52.0f));
+        row.setPadding(UiKit.dp(activity, 10.0f), UiKit.dp(activity, 6.0f), UiKit.dp(activity, 10.0f), UiKit.dp(activity, 6.0f));
+        row.setBackground(UiKit.rippleRound(activity, 0x00000000, 14.0f, 0, 0, UiKit.RIPPLE));
+        row.setClickable(true);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = UiKit.dp(activity, 6.0f);
+        parent.addView(row, rowLp);
+
+        ImageView icon = new ImageView(activity);
+        icon.setImageResource(R.drawable.ic_visibility_off);
+        icon.setColorFilter(UiKit.TEXT_2);
+        row.addView(icon, new LinearLayout.LayoutParams(UiKit.dp(activity, 24.0f), UiKit.dp(activity, 24.0f)));
+
+        TextView label = new TextView(activity);
+        label.setText(R.string.hidden_manage);
+        UiKit.text(label, 16.0f, UiKit.TEXT, false);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        labelLp.leftMargin = UiKit.dp(activity, 10.0f);
+        row.addView(label, labelLp);
+
+        UiKit.text(summary, 14.0f, UiKit.TEXT_3, false);
+        row.addView(summary, new LinearLayout.LayoutParams(-2, -2));
+
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                onClick.run();
+            }
+        });
     }
 
     private static int measureHeight(View view, int width) {
@@ -232,6 +383,6 @@ public final class SettingsDialog {
 
     /* JADX INFO: Access modifiers changed from: private */
     public static void updateSizeLabel(Activity activity, TextView textView, int i) {
-        textView.setText(activity.getString(R.string.icon_size_label, new Object[]{PagedGridView.LEVEL_NAMES[i - 1], Integer.valueOf(i), 10}));
+        textView.setText(activity.getString(R.string.icon_size_label, new Object[]{PagedGridView.LEVEL_NAMES[i - 1], Integer.valueOf(i), Integer.valueOf(PagedGridView.MAX_LEVEL)}));
     }
 }

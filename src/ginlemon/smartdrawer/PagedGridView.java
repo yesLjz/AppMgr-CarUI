@@ -138,12 +138,46 @@ public class PagedGridView extends ViewGroup {
         requestRebuild();
     }
 
-    /** 按键/旋钮翻页：delta=-1 上一页，+1 下一页；仅一页时返回 false 交给系统处理。 */
-    public boolean pageBy(int delta) {
-        if (this.pageCount <= 1) {
+    /** 重排模式快捷操作：在列表中查找应用所在位置，找不到返回 -1。 */
+    public int indexOf(AppItem appItem) {
+        if (appItem == null) {
+            return -1;
+        }
+        for (int i = 0; i < this.items.size(); i++) {
+            if (this.items.get(i) == appItem) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public int itemCount() {
+        return this.items.size();
+    }
+
+    /**
+     * 重排模式快捷操作：把第 from 个应用移动到 to（to=0 即置顶）。
+     * 自动跳到目标所在页并通知顺序变化（由调用方持久化）。
+     */
+    public boolean moveItem(int from, int to) {
+        int n = this.items.size();
+        if (from < 0 || from >= n || to < 0 || to >= n || from == to) {
             return false;
         }
-        snapTo(this.currentPage + delta);
+        AppItem moved = this.items.remove(from);
+        this.items.add(to, moved);
+        int per = Math.max(1, perPage());
+        int targetPage = to / per;
+        if (this.pageCount > 0) {
+            targetPage = Math.min(targetPage, this.pageCount - 1);
+        }
+        this.currentPage = Math.max(0, targetPage);
+        this.scroller.abortAnimation();
+        OnOrderChangedListener listener = this.orderListener;
+        if (listener != null) {
+            listener.onOrderChanged(new ArrayList(this.items));
+        }
+        rebuild();
         return true;
     }
 
@@ -198,6 +232,7 @@ public class PagedGridView extends ViewGroup {
     /* JADX INFO: Access modifiers changed from: private */
     public void rebuild() {
         removeAllViews();
+        this.scroller.abortAnimation();
         int width = getWidth();
         int iInnerHeight = innerHeight();
         if (width <= 0 || iInnerHeight <= 0 || this.items.isEmpty()) {
@@ -604,6 +639,8 @@ public class PagedGridView extends ViewGroup {
         int i = this.dragFrom;
         int i2 = this.dragTo;
         boolean z2 = z && this.dragging && i >= 0 && i2 >= 0 && i2 != i && i2 < this.items.size();
+        // 重排模式下轻点（未发生拖动）图标：弹出置顶/上移/下移快捷操作
+        boolean tapped = z && !this.dragging && i >= 0 && i < this.items.size();
         View view = this.dragView;
         if (view != null) {
             view.setTranslationX(0.0f);
@@ -626,6 +663,9 @@ public class PagedGridView extends ViewGroup {
             }
         }
         rebuild();
+        if (tapped && this.callbacks != null && i < this.items.size()) {
+            this.callbacks.onItemClicked(this.items.get(i));
+        }
     }
 
     private void resetDragState() {

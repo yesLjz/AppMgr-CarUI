@@ -21,6 +21,7 @@ import java.util.Set;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class AppConfig {
+    private static final String KEY_FINISH_ON_LAUNCH = "finish_on_launch";
     private static final String KEY_HIDDEN_SET = "hidden_set";
     private static final String KEY_ICON_LEVEL = "icon_level";
     private static final String KEY_ORDER_SYS = "order_sys";
@@ -70,6 +71,15 @@ public final class AppConfig {
         sp(context).edit().putBoolean(KEY_SHOW_HIDDEN, z).apply();
     }
 
+    /** 打开应用后是否自动退出本界面（抽屉）。 */
+    public static boolean getFinishOnLaunch(Context context) {
+        return sp(context).getBoolean(KEY_FINISH_ON_LAUNCH, false);
+    }
+
+    public static void setFinishOnLaunch(Context context, boolean z) {
+        sp(context).edit().putBoolean(KEY_FINISH_ON_LAUNCH, z).apply();
+    }
+
     public static Set<String> getHiddenSet(Context context) {
         HashSet hashSet = new HashSet();
         String string = sp(context).getString(KEY_HIDDEN_SET, "");
@@ -109,6 +119,11 @@ public final class AppConfig {
         if (hiddenSet.remove(str)) {
             saveHiddenSet(context, hiddenSet);
         }
+    }
+
+    /** 清空全部隐藏记录（恢复所有已隐藏应用）。 */
+    public static void clearHidden(Context context) {
+        sp(context).edit().remove(KEY_HIDDEN_SET).apply();
     }
 
     private static void saveHiddenSet(Context context, Set<String> set) {

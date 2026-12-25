@@ -167,23 +167,6 @@ public class FolderActivity extends Activity implements PagedGridView.Callbacks 
     }
 
     @Override // android.app.Activity
-    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
-        if (event != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN && this.grid != null) {
-            int key = event.getKeyCode();
-            int delta = 0;
-            if (key == android.view.KeyEvent.KEYCODE_PAGE_UP || key == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
-                delta = -1;
-            } else if (key == android.view.KeyEvent.KEYCODE_PAGE_DOWN || key == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
-                delta = 1;
-            }
-            if (delta != 0 && this.grid.pageBy(delta)) {
-                return true;
-            }
-        }
-        return super.dispatchKeyEvent(event);
-    }
-
-    @Override // android.app.Activity
     public void onBackPressed() {
         PagedGridView pagedGridView = this.grid;
         if (pagedGridView != null && pagedGridView.isReorderMode()) {
@@ -195,10 +178,16 @@ public class FolderActivity extends Activity implements PagedGridView.Callbacks 
 
     @Override // ginlemon.smartdrawer.PagedGridView.Callbacks
     public void onItemClicked(AppItem appItem) {
+        if (this.grid != null && this.grid.isReorderMode()) {
+            UiUtil.showReorderActions(this, this.grid, appItem);
+            return;
+        }
         if (appItem.isFolder) {
             return;
         }
-        UiUtil.launch(this, appItem);
+        if (UiUtil.launch(this, appItem) && AppConfig.getFinishOnLaunch(this)) {
+            finishAffinity();
+        }
     }
 
     @Override // ginlemon.smartdrawer.PagedGridView.Callbacks

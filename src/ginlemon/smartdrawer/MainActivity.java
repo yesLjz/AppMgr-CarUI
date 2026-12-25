@@ -14,7 +14,6 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -57,6 +56,9 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
     private EditText searchEdit;
     private boolean searchOpen;
     private String searchQuery = "";
+    private SettingsDialog.Handle settingsHandle;
+    private int settingsOriginalLevel;
+    private boolean finishOnLaunch;
     private ImageView settingsBtn;
     private LinearLayout dots;
     private boolean showHidden;
@@ -70,6 +72,7 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         this.showSystem = AppConfig.getShowSystem(this);
         this.showSelf = AppConfig.getShowSelf(this);
         this.showHidden = AppConfig.getShowHidden(this);
+        this.finishOnLaunch = AppConfig.getFinishOnLaunch(this);
         this.iconLevel = AppConfig.getIconLevel(this);
 
         FrameLayout frameLayout = new FrameLayout(this);
@@ -317,7 +320,12 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         }
         this.grid.setItems(filtered, resetPage || hasQuery);
         if (this.emptyView != null) {
-            this.emptyView.setVisibility(hasQuery && filtered.isEmpty() ? View.VISIBLE : View.GONE);
+            if (filtered.isEmpty()) {
+                this.emptyView.setText(hasQuery ? R.string.search_empty : R.string.empty_apps);
+                this.emptyView.setVisibility(View.VISIBLE);
+            } else {
+                this.emptyView.setVisibility(View.GONE);
+            }
         }
     }
 
@@ -521,29 +529,14 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
     }
 
     @Override // android.app.Activity
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN && this.grid != null) {
-            int key = event.getKeyCode();
-            boolean editing = this.searchEdit != null && this.searchEdit.isFocused();
-            int delta = 0;
-            if (key == KeyEvent.KEYCODE_PAGE_UP) {
-                delta = -1;
-            } else if (key == KeyEvent.KEYCODE_PAGE_DOWN) {
-                delta = 1;
-            } else if (!editing && key == KeyEvent.KEYCODE_DPAD_LEFT) {
-                delta = -1;
-            } else if (!editing && key == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                delta = 1;
-            }
-            if (delta != 0 && this.grid.pageBy(delta)) {
-                return true;
-            }
-        }
-        return super.dispatchKeyEvent(event);
-    }
-
-    @Override // android.app.Activity
     public void onBackPressed() {
+        if (HiddenAppsDialog.dismissTop()) {
+            return;
+        }
+        if (this.settingsHandle != null && this.settingsHandle.isShowing()) {
+            this.settingsHandle.cancel();
+            return;
+        }
         if (this.searchOpen) {
             closeSearch();
             return;
@@ -561,18 +554,39 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
         if (this.searchOpen) {
             closeSearch();
         }
-        SettingsDialog.show(this, this.showSystem, this.showSelf, this.showHidden, this.iconLevel, new SettingsDialog.Callback() { // from class: ginlemon.smartdrawer.MainActivity.4
+        this.settingsOriginalLevel = this.iconLevel;
+        this.settingsHandle = SettingsDialog.show(this, this.showSystem, this.showSelf, this.showHidden, this.finishOnLaunch, this.iconLevel, new SettingsDialog.Callback() { // from class: ginlemon.smartdrawer.MainActivity.4
             @Override // ginlemon.smartdrawer.SettingsDialog.Callback
-            public void onResult(boolean z, boolean z2, boolean z3, int i) {
-                MainActivity.this.showSystem = z;
-                MainActivity.this.showSelf = z2;
-                MainActivity.this.showHidden = z3;
-                MainActivity.this.iconLevel = i;
-                AppConfig.setShowSystem(MainActivity.this, MainActivity.this.showSystem);
-                AppConfig.setShowSelf(MainActivity.this, MainActivity.this.showSelf);
-                AppConfig.setShowHidden(MainActivity.this, MainActivity.this.showHidden);
-                AppConfig.setIconLevel(MainActivity.this, MainActivity.this.iconLevel);
-                MainActivity.this.grid.setIconLevel(MainActivity.this.iconLevel);
+            public void onResult(boolean showSystem, boolean showSelf, boolean showHidden, boolean finishOnLaunch, int iconLevel) {
+                MainActivity.this.settingsHandle = null;
+                MainActivity.this.showSystem = showSystem;
+                MainActivity.this.showSelf = showSelf;
+                MainActivity.this.showHidden = showHidden;
+                MainActivity.this.finishOnLaunch = finishOnLaunch;
+                MainActivity.this.iconLevel = iconLevel;
+                AppConfig.setShowSystem(MainActivity.this, showSystem);
+                AppConfig.setShowSelf(MainActivity.this, showSelf);
+                AppConfig.setShowHidden(MainActivity.this, showHidden);
+                AppConfig.setFinishOnLaunch(MainActivity.this, finishOnLaunch);
+                AppConfig.setIconLevel(MainActivity.this, iconLevel);
+                MainActivity.this.grid.setIconLevel(iconLevel);
+                MainActivity.this.reload();
+            }
+
+            @Override // ginlemon.smartdrawer.SettingsDialog.Callback
+            public void onPreviewIconLevel(int level) {
+                MainActivity.this.grid.setIconLevel(level);
+            }
+
+            @Override // ginlemon.smartdrawer.SettingsDialog.Callback
+            public void onCancel() {
+                MainActivity.this.settingsHandle = null;
+                MainActivity.this.iconLevel = MainActivity.this.settingsOriginalLevel;
+                MainActivity.this.grid.setIconLevel(MainActivity.this.settingsOriginalLevel);
+            }
+
+            @Override // ginlemon.smartdrawer.SettingsDialog.Callback
+            public void onHiddenAppsChanged() {
                 MainActivity.this.reload();
             }
         });
@@ -580,10 +594,16 @@ public class MainActivity extends Activity implements PagedGridView.Callbacks {
 
     @Override // ginlemon.smartdrawer.PagedGridView.Callbacks
     public void onItemClicked(AppItem appItem) {
+        if (this.grid != null && this.grid.isReorderMode()) {
+            UiUtil.showReorderActions(this, this.grid, appItem);
+            return;
+        }
         if (appItem.isFolder) {
             startActivity(new Intent(this, (Class<?>) FolderActivity.class));
         } else if (appItem.packageName == null || !appItem.packageName.equals(getPackageName())) {
-            UiUtil.launch(this, appItem);
+            if (UiUtil.launch(this, appItem) && this.finishOnLaunch) {
+                finish();
+            }
         }
     }
 
