@@ -120,10 +120,31 @@ public class PagedGridView extends ViewGroup {
     }
 
     public void setItems(List<AppItem> list) {
+        setItems(list, false);
+    }
+
+    /** resetPage 为 true 时回到第一页（搜索过滤后使用）。 */
+    public void setItems(List<AppItem> list, boolean resetPage) {
         this.items.clear();
         this.items.addAll(list);
+        if (resetPage) {
+            this.currentPage = 0;
+            this.scroller.abortAnimation();
+            if (getScrollX() != 0) {
+                scrollTo(0, 0);
+            }
+        }
         resetDragState();
         requestRebuild();
+    }
+
+    /** 按键/旋钮翻页：delta=-1 上一页，+1 下一页；仅一页时返回 false 交给系统处理。 */
+    public boolean pageBy(int delta) {
+        if (this.pageCount <= 1) {
+            return false;
+        }
+        snapTo(this.currentPage + delta);
+        return true;
     }
 
     public void setOnOrderChangedListener(OnOrderChangedListener onOrderChangedListener) {

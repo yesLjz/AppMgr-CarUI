@@ -7,99 +7,154 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.util.Log;
+import android.util.LruCache;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class AppsRepo {
     public static final String FOLDER_KEY = "@system_folder";
     private static final String TAG = "AppMgr";
+    /** 图标缓存：按包名缓存 Drawable，避免每次回到前台/翻页重复解码。 */
+    private static final int ICON_CACHE_SIZE = 96;
+    private static final LruCache<String, Drawable> ICON_CACHE = new LruCache<>(ICON_CACHE_SIZE);
+    /** 后台加载线程（应用列表 + 图标解码不占主线程）。 */
+    public static final ExecutorService LOADER = Executors.newSingleThreadExecutor();
+
+    public static final class Loaded {
+        public final List<AppItem> user;
+        public final List<AppItem> system;
+
+        Loaded(List<AppItem> user, List<AppItem> system) {
+            this.user = user;
+            this.system = system;
+        }
+    }
 
     private AppsRepo() {
     }
 
-    public static List<AppItem> load(Context context, boolean z, boolean z2, Set<String> set) {
-        ComponentName component;
-        String str;
-        PackageManager packageManager = context.getPackageManager();
-        ArrayList arrayList = new ArrayList();
-        HashSet hashSet = new HashSet();
-        Intent intent = new Intent("android.intent.action.MAIN", (Uri) null);
-        intent.addCategory("android.intent.category.LAUNCHER");
-        int i = 0;
-        List<ResolveInfo> listQueryIntentActivities = packageManager.queryIntentActivities(intent, 0);
-        Iterator<ResolveInfo> it = listQueryIntentActivities.iterator();
-        int i2 = 0;
-        int i3 = 0;
-        while (it.hasNext()) {
-            ActivityInfo activityInfo = it.next().activityInfo;
-            if (activityInfo != null && (str = activityInfo.packageName) != null && hashSet.add(str)) {
-                boolean zIsSystemApp = isSystemApp(activityInfo.applicationInfo);
-                if (zIsSystemApp) {
-                    i3++;
-                } else {
-                    i2++;
-                }
-                if (zIsSystemApp == z && (z || z2 || !str.equals(context.getPackageName()))) {
-                    CharSequence charSequenceLoadLabel = activityInfo.loadLabel(packageManager);
-                    if (charSequenceLoadLabel == null) {
-                        charSequenceLoadLabel = str;
-                    }
-                    Drawable drawableLoadIcon = activityInfo.loadIcon(packageManager);
-                    if (drawableLoadIcon == null) {
-                        drawableLoadIcon = packageManager.getDefaultActivityIcon();
-                    }
-                    arrayList.add(AppItem.app(charSequenceLoadLabel, drawableLoadIcon, new ComponentName(activityInfo.packageName, activityInfo.name), str, zIsSystemApp, set.contains(str)));
+    public static void clearIconCache() {
+        ICON_CACHE.evictAll();
+    }
+
+    public static void clearIconCache(String pkg) {
+        if (pkg != null && !pkg.isEmpty()) {
+            ICON_CACHE.remove(pkg);
+        }
+    }
+
+    private static Drawable iconFor(PackageManager pm, Resources res, ApplicationInfo info, ActivityInfo ai, String pkg) {
+        Drawable cached = ICON_CACHE.get(pkg);
+        if (cached != null) {
+            Drawable.ConstantState cs = cached.getConstantState();
+            if (cs != null) {
+                try {
+                    return cs.newDrawable(res);
+                } catch (Throwable ignored) {
+                    // 回退为共享实例
                 }
             }
-            i = 0;
+            return cached;
         }
-        List<ApplicationInfo> installedApplications = packageManager.getInstalledApplications(i);
-        for (ApplicationInfo applicationInfo : installedApplications) {
-            String str2 = applicationInfo.packageName;
-            if (str2 != null && hashSet.add(str2)) {
-                boolean zIsSystemApp2 = isSystemApp(applicationInfo);
-                if (zIsSystemApp2) {
-                    i3++;
-                } else {
-                    i2++;
-                }
-                if (zIsSystemApp2 == z && (z || z2 || !str2.equals(context.getPackageName()))) {
-                    Intent launchIntentForPackage = packageManager.getLaunchIntentForPackage(str2);
-                    if (launchIntentForPackage != null && (component = launchIntentForPackage.getComponent()) != null) {
-                        CharSequence charSequenceLoadLabel2 = applicationInfo.loadLabel(packageManager);
-                        if (charSequenceLoadLabel2 == null) {
-                            charSequenceLoadLabel2 = str2;
-                        }
-                        Drawable drawableLoadIcon2 = applicationInfo.loadIcon(packageManager);
-                        if (drawableLoadIcon2 == null) {
-                            drawableLoadIcon2 = packageManager.getDefaultActivityIcon();
-                        }
-                        arrayList.add(AppItem.app(charSequenceLoadLabel2, drawableLoadIcon2, component, str2, zIsSystemApp2, set.contains(str2)));
-                    }
+        Drawable d = ai != null ? ai.loadIcon(pm) : info.loadIcon(pm);
+        if (d == null) {
+            d = pm.getDefaultActivityIcon();
+        }
+        if (d != null) {
+            ICON_CACHE.put(pkg, d);
+        }
+        return d;
+    }
+
+    /** 只加载系统或只加载用户应用（文件夹页使用）。 */
+    public static List<AppItem> load(Context context, boolean system, boolean showSelf, Set<String> hidden) {
+        Loaded loaded = loadAll(context, showSelf, hidden);
+        return system ? loaded.system : loaded.user;
+    }
+
+    /**
+     * 一次扫描同时得到用户应用与系统应用，避免 load 被调用两次导致全量重复扫描。
+     * 可在后台线程调用（只用 PackageManager / Application context）。
+     */
+    public static Loaded loadAll(Context context, boolean showSelf, Set<String> hidden) {
+        PackageManager pm = context.getPackageManager();
+        String selfPkg = context.getPackageName();
+
+        HashMap<String, ActivityInfo> launcherByPkg = new HashMap<>();
+        Intent intent = new Intent(Intent.ACTION_MAIN);
+        intent.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> resolved = pm.queryIntentActivities(intent, 0);
+        if (resolved != null) {
+            for (ResolveInfo ri : resolved) {
+                ActivityInfo ai = ri == null ? null : ri.activityInfo;
+                if (ai != null && ai.packageName != null && !launcherByPkg.containsKey(ai.packageName)) {
+                    launcherByPkg.put(ai.packageName, ai);
                 }
             }
         }
+
+        ArrayList<AppItem> user = new ArrayList<>();
+        ArrayList<AppItem> system = new ArrayList<>();
+        List<ApplicationInfo> installed = pm.getInstalledApplications(0);
+        if (installed != null) {
+            for (ApplicationInfo info : installed) {
+                if (info == null || info.packageName == null) {
+                    continue;
+                }
+                String pkg = info.packageName;
+                if (pkg.equals(selfPkg) && !showSelf) {
+                    continue;
+                }
+                boolean isSystem = isSystemApp(info);
+                ActivityInfo ai = launcherByPkg.get(pkg);
+                ComponentName component;
+                if (ai != null) {
+                    component = new ComponentName(pkg, ai.name);
+                } else {
+                    Intent launch = pm.getLaunchIntentForPackage(pkg);
+                    if (launch == null || launch.getComponent() == null) {
+                        continue;
+                    }
+                    component = launch.getComponent();
+                }
+                CharSequence label = ai != null ? ai.loadLabel(pm) : info.loadLabel(pm);
+                if (label == null) {
+                    label = pkg;
+                }
+                Drawable icon = iconFor(pm, context.getResources(), info, ai, pkg);
+                AppItem item = AppItem.app(label, icon, component, pkg, isSystem,
+                        hidden != null && hidden.contains(pkg));
+                if (isSystem) {
+                    system.add(item);
+                } else {
+                    user.add(item);
+                }
+            }
+        }
+
         final Collator collator = Collator.getInstance(Locale.CHINA);
-        Collections.sort(arrayList, new Comparator<AppItem>() { // from class: ginlemon.smartdrawer.AppsRepo.1
-            @Override // java.util.Comparator
-            public int compare(AppItem appItem, AppItem appItem2) {
-                return collator.compare(appItem.label.toString(), appItem2.label.toString());
+        Comparator<AppItem> byLabel = new Comparator<AppItem>() {
+            @Override
+            public int compare(AppItem a, AppItem b) {
+                return collator.compare(a.label.toString(), b.label.toString());
             }
-        });
-        Log.d(TAG, "load(system=" + z + ") installed=" + installedApplications.size() + " resolvedLAUNCHER=" + listQueryIntentActivities.size() + " user=" + i2 + " sys=" + i3 + " -> returned=" + arrayList.size());
-        return arrayList;
+        };
+        Collections.sort(user, byLabel);
+        Collections.sort(system, byLabel);
+        Log.d(TAG, "loadAll user=" + user.size() + " system=" + system.size() + " (self=" + showSelf + ")");
+        return new Loaded(user, system);
     }
 
     public static String keyOf(AppItem appItem) {

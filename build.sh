@@ -11,7 +11,7 @@ JDK8="${JDK8_HOME:-/Library/Java/JavaVirtualMachines/jdk1.8.0_161.jdk/Contents/H
 KEYSTORE="${KEYSTORE:-$HOME/.android/debug.keystore}"
 KEY_ALIAS="androiddebugkey"
 KEY_PASS="android"
-OUT_NAME="AppMgr-1.6.2-车机风.apk"
+OUT_NAME="AppMgr-1.6.3-车机风.apk"
 
 if [ ! -f "$KEYSTORE" ]; then
   echo "未找到 debug keystore，正在生成：$KEYSTORE"
@@ -27,7 +27,7 @@ mkdir -p build/classes build/dex build/gen
 echo "[1/6] aapt2 compile / link"
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$AJ" --manifest AndroidManifest.xml \
-  --java build/gen --auto-add-overlay --version-code 9 --version-name "1.6.2-车机风" build/res.zip
+  --java build/gen --auto-add-overlay --version-code 10 --version-name "1.6.3-车机风" build/res.zip
 
 echo "[2/6] javac (JDK 8)"
 find src build/gen -name "*.java" > build/sources.txt

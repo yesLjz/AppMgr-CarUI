@@ -16,6 +16,10 @@
     <string name="reorder_hint">排序模式：按住图标直接拖到目标位置即可调整顺序，点右侧“确认”退出</string>
     <string name="reorder_hint_folder">排序模式（系统应用收拢图标）：按住图标直接拖到目标位置即可调整顺序</string>
     <string name="reorder_saved">图标顺序已保存</string>
+    <string name="search">搜索</string>
+    <string name="search_hint">搜索应用（名称或包名）</string>
+    <string name="search_empty">未找到匹配的应用</string>
+    <string name="search_close">清除或关闭搜索</string>
     <string name="settings">设置</string>
     <string name="show_app">显示应用</string>
     <string name="show_app_done">已显示</string>
