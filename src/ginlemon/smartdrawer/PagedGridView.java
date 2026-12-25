@@ -306,12 +306,11 @@ public class PagedGridView extends ViewGroup {
         int iMax = Math.max(1, width / this.itemWidth);
         int iMax2 = Math.max(1, iInnerHeight / this.itemHeight);
         int i5 = iMax * iMax2;
-        int i6 = this.itemWidth * iMax;
-        int iMax3 = paddingTop + Math.max(0, (iInnerHeight - (iMax2 * this.itemHeight)) / 2);
+        int iMax3 = paddingTop;
         for (int i7 = 0; i7 < getChildCount(); i7++) {
             View childAt = getChildAt(i7);
             int i8 = i7 % i5;
-            int iMax4 = ((i7 / i5) * width) + Math.max(0, (width - i6) / 2);
+            int iMax4 = (i7 / i5) * width;
             int i9 = this.itemWidth;
             int i10 = iMax4 + ((i8 % iMax) * i9);
             int i11 = this.itemHeight;
@@ -630,10 +629,9 @@ public class PagedGridView extends ViewGroup {
         int iMax = Math.max(1, width / this.itemWidth);
         int iMax2 = Math.max(1, iInnerHeight / this.itemHeight);
         int iMax3 = Math.max(1, iMax * iMax2);
-        int i2 = this.itemWidth * iMax;
-        int paddingTop = getPaddingTop() + Math.max(0, (iInnerHeight - (iMax2 * this.itemHeight)) / 2);
+        int paddingTop = getPaddingTop();
         int i3 = i % iMax3;
-        return new int[]{((i / iMax3) * width) + Math.max(0, (width - i2) / 2) + ((i3 % iMax) * this.itemWidth), paddingTop + ((i3 / iMax) * this.itemHeight)};
+        return new int[]{((i / iMax3) * width) + ((i3 % iMax) * this.itemWidth), paddingTop + ((i3 / iMax) * this.itemHeight)};
     }
 
     private int hitIndex(float f, float f2) {
@@ -644,11 +642,10 @@ public class PagedGridView extends ViewGroup {
             int iMax = Math.max(1, width / this.itemWidth);
             int iMax2 = Math.max(1, iInnerHeight / this.itemHeight);
             int i2 = iMax * iMax2;
-            int i3 = this.itemWidth * iMax;
-            int paddingTop = getPaddingTop() + Math.max(0, (iInnerHeight - (this.itemHeight * iMax2)) / 2);
+            int paddingTop = getPaddingTop();
             int i4 = (int) (f / width);
             if (i4 >= 0 && i4 < Math.max(1, this.pageCount)) {
-                float fMax = (f - (i4 * width)) - Math.max(0, (width - i3) / 2);
+                float fMax = f - (i4 * width);
                 float f3 = f2 - paddingTop;
                 if (fMax >= 0.0f && f3 >= 0.0f) {
                     int i5 = (int) (fMax / this.itemWidth);
